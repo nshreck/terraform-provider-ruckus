@@ -41,7 +41,7 @@ terraform {
   required_providers {
     ruckus = {
       source  = "nshreck/ruckus"
-      version = ">= 0.0.29"
+      version = ">= 0.1.0"
     }
   }
 }

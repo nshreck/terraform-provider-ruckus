@@ -60,7 +60,7 @@ resource "ruckus_wlan" "staff" {
 - `advanced_options` (Block, Optional) Advanced WLAN options. (see [below for nested schema](#nestedblock--advanced_options))
 - `description` (String) Description of the WLAN.
 - `encryption` (Block, Optional) Encryption settings for the WLAN. (see [below for nested schema](#nestedblock--encryption))
-- `group_id` (String) ID of a WLAN group to add the WLAN to.
+- `group_id` (String) ID of the WLAN group the WLAN belongs to. Setting it moves the WLAN into that group, taking it out of the group it was in (the zone's `default` group for a new WLAN). When omitted, the WLAN's current group is reported. Do not manage the same WLAN with both this attribute and the `wlan_ids` of a `ruckus_wlan_group`.
 - `vlan` (Block, Optional) VLAN settings for the WLAN. (see [below for nested schema](#nestedblock--vlan))
 
 ### Read-Only
@@ -70,9 +70,9 @@ resource "ruckus_wlan" "staff" {
 <a id="nestedblock--access_tunnel_profile"></a>
 ### Nested Schema for `access_tunnel_profile`
 
-Required:
+Optional:
 
-- `name` (String) Name of the access tunnel profile.
+- `name` (String) Name of the access tunnel profile. Required when the block is present.
 
 
 <a id="nestedblock--advanced_options"></a>

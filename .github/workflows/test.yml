@@ -1,15 +1,23 @@
 # Terraform Provider testing workflow.
 name: Tests
 
-# This GitHub action runs your tests for each pull request and push.
-# Optionally, you can turn it on using a schedule for regular testing.
+# This GitHub action runs your tests for each pull request and push, and weekly
+# to catch breakage from new Terraform releases.
 on:
   pull_request:
   push:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 # Testing only needs permissions to read the repository contents.
 permissions:
   contents: read
+
+# Cancel superseded runs of the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Ensure project builds before running testing matrix
@@ -24,14 +32,39 @@ jobs:
           go-version-file: 'go.mod'
           cache: true
       - run: go mod download
-      - run: go build -v .
+      - run: go mod verify
+      - name: Check that go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - run: go build -v ./...
       - name: Run linters
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: latest
 
+  # Fast tests that need no Terraform CLI, on every OS family we release for
+  unit:
+    name: 'Unit Tests: ${{ matrix.os }}'
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - run: go test -v -race -shuffle=on -timeout=5m ./...
+
   generate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -48,7 +81,8 @@ jobs:
           git diff --compact-summary --exit-code || \
             (echo; echo "Unexpected difference in directories after code generation. Run 'make generate' command and commit."; exit 1)
 
-  # Run acceptance tests in a matrix with Terraform CLI versions
+  # Run acceptance tests in a matrix with Terraform CLI versions. They use an
+  # in-memory fake SmartZone controller, so no credentials are needed.
   test:
     name: 'Acceptance Tests: Terraform ${{ matrix.terraform }}'
     needs: build
@@ -57,10 +91,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Terraform versions
+        # Oldest version the README supports, then recent releases
         terraform:
+          - '1.4.*'
           - '1.13.*'
           - '1.14.*'
+          - '1.17.*'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -74,5 +110,14 @@ jobs:
       - run: go mod download
       - env:
           TF_ACC: "1"
-        run: go test -v -cover ./internal/provider/
+        run: go test -v -shuffle=on -timeout=9m -coverprofile=coverage.out ./internal/provider/
         timeout-minutes: 10
+      - name: Coverage summary
+        shell: bash
+        run: |
+          {
+            echo '### Coverage: Terraform ${{ matrix.terraform }}'
+            echo '```'
+            go tool cover -func=coverage.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

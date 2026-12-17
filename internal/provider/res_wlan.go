@@ -9,9 +9,13 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -114,6 +118,9 @@ func (r *WLANResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Unique identifier of the WLAN.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"zone_id": schema.StringAttribute{
 				Required:    true,
@@ -132,8 +139,15 @@ func (r *WLANResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "Description of the WLAN.",
 			},
 			"group_id": schema.StringAttribute{
-				Optional:    true,
-				Description: "ID of a WLAN group to add the WLAN to.",
+				Optional: true,
+				Computed: true,
+				Description: "ID of the WLAN group the WLAN belongs to. Setting it moves the WLAN into that group, " +
+					"taking it out of the group it was in (the zone's `default` group for a new WLAN). " +
+					"When omitted, the WLAN's current group is reported. Do not manage the same WLAN with " +
+					"both this attribute and the `wlan_ids` of a `ruckus_wlan_group`.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -169,10 +183,15 @@ func (r *WLANResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"access_tunnel_profile": schema.SingleNestedBlock{
 				Description: "Access tunnel profile used to tunnel WLAN traffic to the data plane.",
+				// The block is optional, so "name" cannot be Required: a required attribute
+				// in a SingleNestedBlock makes the whole block mandatory.
+				Validators: []validator.Object{
+					objectvalidator.AlsoRequires(path.MatchRelative().AtName("name")),
+				},
 				Attributes: map[string]schema.Attribute{
 					"name": schema.StringAttribute{
-						Required:    true,
-						Description: "Name of the access tunnel profile.",
+						Optional:    true,
+						Description: "Name of the access tunnel profile. Required when the block is present.",
 					},
 				},
 			},
@@ -299,7 +318,17 @@ func (r *WLANResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 	plan.ID = types.StringValue(cr.ID)
 
-	resp.State.Set(ctx, &plan)
+	groupID, err := r.client.placeWLANInGroup(ctx, plan.ZoneID.ValueString(), cr.ID, "", plan.GroupID)
+	if err != nil {
+		// The WLAN exists: save it so Terraform marks it tainted instead of losing it.
+		plan.GroupID = types.StringNull()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		resp.Diagnostics.AddError("move WLAN to group failed", redacted(err))
+		return
+	}
+	plan.GroupID = groupID
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *WLANResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -362,11 +391,12 @@ func (r *WLANResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	} else {
 		state.Description = types.StringNull()
 	}
-	if out.GroupID != "" {
-		state.GroupID = types.StringValue(out.GroupID)
-	} else {
-		state.GroupID = types.StringNull()
+	groupID, err := r.client.currentGroupID(ctx, state.ZoneID.ValueString(), state.ID.ValueString(), out.GroupID, state.GroupID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("read WLAN group membership failed", redacted(err))
+		return
 	}
+	state.GroupID = groupID
 
 	if out.Encryption != nil {
 		state.Encryption = &WLANEncryptionModel{}
@@ -468,7 +498,21 @@ func (r *WLANResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	drainBody(httpResp.Body)
 
-	resp.State.Set(ctx, &plan)
+	var state WLANModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !plan.GroupID.Equal(state.GroupID) {
+		groupID, err := r.client.placeWLANInGroup(ctx, plan.ZoneID.ValueString(), plan.ID.ValueString(), state.GroupID.ValueString(), plan.GroupID)
+		if err != nil {
+			resp.Diagnostics.AddError("move WLAN to group failed", redacted(err))
+			return
+		}
+		plan.GroupID = groupID
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *WLANResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

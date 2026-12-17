@@ -68,7 +68,7 @@ func (d *ZoneDS) Read(ctx context.Context, req datasource.ReadRequest, resp *dat
 
 	var zr zonesResp
 	if err := doGET(ctx, d.client.HTTP, endpoint, &zr); err != nil { // <-- pass *http.Client
-		resp.Diagnostics.AddError("read zone failed", err.Error())
+		resp.Diagnostics.AddError("read zone failed", redacted(err))
 		return
 	}
 	for _, z := range zr.List {

@@ -155,7 +155,7 @@ func (d *WLANDS) Read(ctx context.Context, req datasource.ReadRequest, resp *dat
 
 	var wlr wlanListResp
 	if err := doGET(ctx, d.client.HTTP, endpoint, &wlr); err != nil {
-		resp.Diagnostics.AddError("read WLANs failed", err.Error())
+		resp.Diagnostics.AddError("read WLANs failed", redacted(err))
 		return
 	}
 
@@ -167,7 +167,7 @@ func (d *WLANDS) Read(ctx context.Context, req datasource.ReadRequest, resp *dat
 
 		var wr wlanResponse
 		if err := doGET(ctx, d.client.HTTP, individualEndpoint, &wr); err != nil {
-			resp.Diagnostics.AddError("read WLAN details failed", err.Error())
+			resp.Diagnostics.AddError("read WLAN details failed", redacted(err))
 			return
 		}
 

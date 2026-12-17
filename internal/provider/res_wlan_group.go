@@ -114,43 +114,43 @@ func (r *WLANGroupResource) Create(ctx context.Context, req resource.CreateReque
 
 	payload, err := buildCreateWLANGroupReq(&plan)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 	body, _ := json.Marshal(payload)
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close response body", redacted(cerr))
 		}
 	}()
 
 	bodyBytes, err := io.ReadAll(httpResp.Body)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read response body: %v", err))
+		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read response body: %s", redacted(err)))
 		return
 	}
 
 	if httpResp.StatusCode != http.StatusCreated {
-		resp.Diagnostics.AddError("create failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("create failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 
 	var createResp createWLANGroupResp
 	if err := json.Unmarshal(bodyBytes, &createResp); err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 
@@ -171,25 +171,25 @@ func (r *WLANGroupResource) Create(ctx context.Context, req resource.CreateReque
 
 			addReq, err := http.NewRequestWithContext(ctx, http.MethodPost, addMemberEndpoint, bytes.NewReader(addBody))
 			if err != nil {
-				resp.Diagnostics.AddError("add wlan to group failed", err.Error())
+				resp.Diagnostics.AddError("add wlan to group failed", redacted(err))
 				return
 			}
 			addReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 			addResp, err := r.client.HTTP.Do(addReq)
 			if err != nil {
-				resp.Diagnostics.AddError("add wlan to group failed", err.Error())
+				resp.Diagnostics.AddError("add wlan to group failed", redacted(err))
 				return
 			}
 			defer func() {
 				if cerr := addResp.Body.Close(); cerr != nil {
-					resp.Diagnostics.AddWarning("add member response close failed", cerr.Error())
+					resp.Diagnostics.AddWarning("add member response close failed", redacted(cerr))
 				}
 			}()
 
 			if addResp.StatusCode < 200 || addResp.StatusCode > 299 {
 				bodyBytes, _ := io.ReadAll(addResp.Body)
-				resp.Diagnostics.AddError("add wlan to group failed", fmt.Sprintf("HTTP status %d: %s", addResp.StatusCode, string(bodyBytes)))
+				resp.Diagnostics.AddError("add wlan to group failed", fmt.Sprintf("HTTP status %d: %s", addResp.StatusCode, redactString(string(bodyBytes))))
 				return
 			}
 			drainBody(addResp.Body)
@@ -204,27 +204,27 @@ func (r *WLANGroupResource) Create(ctx context.Context, req resource.CreateReque
 			r.client.BaseURL, r.client.APIVersion, plan.ZoneID.ValueString(), q4.Encode())
 		listReq, err := http.NewRequestWithContext(ctx, http.MethodGet, listEndpoint, nil)
 		if err != nil {
-			resp.Diagnostics.AddError("list groups failed", err.Error())
+			resp.Diagnostics.AddError("list groups failed", redacted(err))
 			return
 		}
 		listResp, err := r.client.HTTP.Do(listReq)
 		if err != nil {
-			resp.Diagnostics.AddError("list groups failed", err.Error())
+			resp.Diagnostics.AddError("list groups failed", redacted(err))
 			return
 		}
 		defer func() {
 			if cerr := listResp.Body.Close(); cerr != nil {
-				resp.Diagnostics.AddWarning("list groups response close failed", cerr.Error())
+				resp.Diagnostics.AddWarning("list groups response close failed", redacted(cerr))
 			}
 		}()
 		if listResp.StatusCode < 200 || listResp.StatusCode > 299 {
 			bodyBytes, _ := io.ReadAll(listResp.Body)
-			resp.Diagnostics.AddError("list groups failed", fmt.Sprintf("HTTP status %d: %s", listResp.StatusCode, string(bodyBytes)))
+			resp.Diagnostics.AddError("list groups failed", fmt.Sprintf("HTTP status %d: %s", listResp.StatusCode, redactString(string(bodyBytes))))
 			return
 		}
 		var wglr wlanGroupListResp
 		if err := json.NewDecoder(listResp.Body).Decode(&wglr); err != nil {
-			resp.Diagnostics.AddError("decode list groups failed", err.Error())
+			resp.Diagnostics.AddError("decode list groups failed", redacted(err))
 			return
 		}
 		var defaultGroupID string
@@ -240,22 +240,22 @@ func (r *WLANGroupResource) Create(ctx context.Context, req resource.CreateReque
 					r.client.BaseURL, r.client.APIVersion, plan.ZoneID.ValueString(), defaultGroupID, wlanID, q4.Encode())
 				removeReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, removeEndpoint, nil)
 				if err != nil {
-					resp.Diagnostics.AddError("remove from default group failed", err.Error())
+					resp.Diagnostics.AddError("remove from default group failed", redacted(err))
 					return
 				}
 				removeResp, err := r.client.HTTP.Do(removeReq)
 				if err != nil {
-					resp.Diagnostics.AddError("remove from default group failed", err.Error())
+					resp.Diagnostics.AddError("remove from default group failed", redacted(err))
 					return
 				}
 				defer func() {
 					if cerr := removeResp.Body.Close(); cerr != nil {
-						resp.Diagnostics.AddWarning("remove from default response close failed", cerr.Error())
+						resp.Diagnostics.AddWarning("remove from default response close failed", redacted(cerr))
 					}
 				}()
 				if removeResp.StatusCode < 200 || removeResp.StatusCode > 299 {
 					bodyBytes, _ := io.ReadAll(removeResp.Body)
-					resp.Diagnostics.AddError("remove from default group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, string(bodyBytes)))
+					resp.Diagnostics.AddError("remove from default group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, redactString(string(bodyBytes))))
 					return
 				}
 				drainBody(removeResp.Body)
@@ -273,25 +273,25 @@ func (r *WLANGroupResource) Create(ctx context.Context, req resource.CreateReque
 
 	readReq, err := http.NewRequestWithContext(ctx, http.MethodGet, readEndpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read created resource: %v", err))
+		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read created resource: %s", redacted(err)))
 		return
 	}
 
 	readResp, err := r.client.HTTP.Do(readReq)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read created resource: %v", err))
+		resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to read created resource: %s", redacted(err)))
 		return
 	}
 	defer func() {
 		if cerr := readResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close read response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close read response body", redacted(cerr))
 		}
 	}()
 
 	if readResp.StatusCode == http.StatusOK {
 		var readRespData readWLANGroupResp
 		if err := json.NewDecoder(readResp.Body).Decode(&readRespData); err != nil {
-			resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to decode read response: %v", err))
+			resp.Diagnostics.AddError("create failed", fmt.Sprintf("failed to decode read response: %s", redacted(err)))
 			return
 		}
 
@@ -335,18 +335,18 @@ func (r *WLANGroupResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("read failed", err.Error())
+		resp.Diagnostics.AddError("read failed", redacted(err))
 		return
 	}
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("read failed", err.Error())
+		resp.Diagnostics.AddError("read failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close response body", redacted(cerr))
 		}
 	}()
 
@@ -356,13 +356,13 @@ func (r *WLANGroupResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("read failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("read failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 
 	var readResp readWLANGroupResp
 	if err := json.NewDecoder(httpResp.Body).Decode(&readResp); err != nil {
-		resp.Diagnostics.AddError("read failed", err.Error())
+		resp.Diagnostics.AddError("read failed", redacted(err))
 		return
 	}
 
@@ -406,27 +406,27 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 		r.client.BaseURL, r.client.APIVersion, plan.ZoneID.ValueString(), qList.Encode())
 	listReq, err := http.NewRequestWithContext(ctx, http.MethodGet, listEndpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("list groups failed", err.Error())
+		resp.Diagnostics.AddError("list groups failed", redacted(err))
 		return
 	}
 	listResp, err := r.client.HTTP.Do(listReq)
 	if err != nil {
-		resp.Diagnostics.AddError("list groups failed", err.Error())
+		resp.Diagnostics.AddError("list groups failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := listResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("list groups response close failed", cerr.Error())
+			resp.Diagnostics.AddWarning("list groups response close failed", redacted(cerr))
 		}
 	}()
 	if listResp.StatusCode < 200 || listResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(listResp.Body)
-		resp.Diagnostics.AddError("list groups failed", fmt.Sprintf("HTTP status %d: %s", listResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("list groups failed", fmt.Sprintf("HTTP status %d: %s", listResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 	var wglr wlanGroupListResp
 	if err := json.NewDecoder(listResp.Body).Decode(&wglr); err != nil {
-		resp.Diagnostics.AddError("decode list groups failed", err.Error())
+		resp.Diagnostics.AddError("decode list groups failed", redacted(err))
 		return
 	}
 	var defaultGroupID string
@@ -485,24 +485,24 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 
 		removeReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, removeEndpoint, nil)
 		if err != nil {
-			resp.Diagnostics.AddError("remove wlan from group failed", err.Error())
+			resp.Diagnostics.AddError("remove wlan from group failed", redacted(err))
 			return
 		}
 
 		removeResp, err := r.client.HTTP.Do(removeReq)
 		if err != nil {
-			resp.Diagnostics.AddError("remove wlan from group failed", err.Error())
+			resp.Diagnostics.AddError("remove wlan from group failed", redacted(err))
 			return
 		}
 		defer func() {
 			if cerr := removeResp.Body.Close(); cerr != nil {
-				resp.Diagnostics.AddWarning("remove member response close failed", cerr.Error())
+				resp.Diagnostics.AddWarning("remove member response close failed", redacted(cerr))
 			}
 		}()
 
 		if removeResp.StatusCode < 200 || removeResp.StatusCode > 299 {
 			bodyBytes, _ := io.ReadAll(removeResp.Body)
-			resp.Diagnostics.AddError("remove wlan from group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, string(bodyBytes)))
+			resp.Diagnostics.AddError("remove wlan from group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, redactString(string(bodyBytes))))
 			return
 		}
 		drainBody(removeResp.Body)
@@ -518,25 +518,25 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 
 		addReq, err := http.NewRequestWithContext(ctx, http.MethodPost, addMemberEndpoint, bytes.NewReader(addBody))
 		if err != nil {
-			resp.Diagnostics.AddError("add wlan to group failed", err.Error())
+			resp.Diagnostics.AddError("add wlan to group failed", redacted(err))
 			return
 		}
 		addReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 		addResp, err := r.client.HTTP.Do(addReq)
 		if err != nil {
-			resp.Diagnostics.AddError("add wlan to group failed", err.Error())
+			resp.Diagnostics.AddError("add wlan to group failed", redacted(err))
 			return
 		}
 		defer func() {
 			if cerr := addResp.Body.Close(); cerr != nil {
-				resp.Diagnostics.AddWarning("add member response close failed", cerr.Error())
+				resp.Diagnostics.AddWarning("add member response close failed", redacted(cerr))
 			}
 		}()
 
 		if addResp.StatusCode < 200 || addResp.StatusCode > 299 {
 			bodyBytes, _ := io.ReadAll(addResp.Body)
-			resp.Diagnostics.AddError("add wlan to group failed", fmt.Sprintf("HTTP status %d: %s", addResp.StatusCode, string(bodyBytes)))
+			resp.Diagnostics.AddError("add wlan to group failed", fmt.Sprintf("HTTP status %d: %s", addResp.StatusCode, redactString(string(bodyBytes))))
 			return
 		}
 		drainBody(addResp.Body)
@@ -547,22 +547,22 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 				r.client.BaseURL, r.client.APIVersion, plan.ZoneID.ValueString(), defaultGroupID, wlanID, q.Encode())
 			removeReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, removeEndpoint, nil)
 			if err != nil {
-				resp.Diagnostics.AddError("remove from default group failed", err.Error())
+				resp.Diagnostics.AddError("remove from default group failed", redacted(err))
 				return
 			}
 			removeResp, err := r.client.HTTP.Do(removeReq)
 			if err != nil {
-				resp.Diagnostics.AddError("remove from default group failed", err.Error())
+				resp.Diagnostics.AddError("remove from default group failed", redacted(err))
 				return
 			}
 			defer func() {
 				if cerr := removeResp.Body.Close(); cerr != nil {
-					resp.Diagnostics.AddWarning("remove from default response close failed", cerr.Error())
+					resp.Diagnostics.AddWarning("remove from default response close failed", redacted(cerr))
 				}
 			}()
 			if removeResp.StatusCode < 200 || removeResp.StatusCode > 299 {
 				bodyBytes, _ := io.ReadAll(removeResp.Body)
-				resp.Diagnostics.AddError("remove from default group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, string(bodyBytes)))
+				resp.Diagnostics.AddError("remove from default group failed", fmt.Sprintf("HTTP status %d: %s", removeResp.StatusCode, redactString(string(bodyBytes))))
 				return
 			}
 			drainBody(removeResp.Body)
@@ -574,32 +574,32 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 
 	payload, err := buildCreateWLANGroupReq(&plan)
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", err.Error())
+		resp.Diagnostics.AddError("update failed", redacted(err))
 		return
 	}
 	body, _ := json.Marshal(payload)
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, bytes.NewReader(body))
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", err.Error())
+		resp.Diagnostics.AddError("update failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", err.Error())
+		resp.Diagnostics.AddError("update failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close response body", redacted(cerr))
 		}
 	}()
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("update failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("update failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 
@@ -611,25 +611,25 @@ func (r *WLANGroupResource) Update(ctx context.Context, req resource.UpdateReque
 
 	readReq, err := http.NewRequestWithContext(ctx, http.MethodGet, readEndpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to read updated resource: %v", err))
+		resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to read updated resource: %s", redacted(err)))
 		return
 	}
 
 	readResp, err := r.client.HTTP.Do(readReq)
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to read updated resource: %v", err))
+		resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to read updated resource: %s", redacted(err)))
 		return
 	}
 	defer func() {
 		if cerr := readResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close read response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close read response body", redacted(cerr))
 		}
 	}()
 
 	if readResp.StatusCode == http.StatusOK {
 		var readRespData readWLANGroupResp
 		if err := json.NewDecoder(readResp.Body).Decode(&readRespData); err != nil {
-			resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to decode read response: %v", err))
+			resp.Diagnostics.AddError("update failed", fmt.Sprintf("failed to decode read response: %s", redacted(err)))
 			return
 		}
 
@@ -669,24 +669,24 @@ func (r *WLANGroupResource) Delete(ctx context.Context, req resource.DeleteReque
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("delete failed", err.Error())
+		resp.Diagnostics.AddError("delete failed", redacted(err))
 		return
 	}
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("delete failed", err.Error())
+		resp.Diagnostics.AddError("delete failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("failed to close response body", cerr.Error())
+			resp.Diagnostics.AddWarning("failed to close response body", redacted(cerr))
 		}
 	}()
 
 	if httpResp.StatusCode >= 400 && httpResp.StatusCode != http.StatusNotFound {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("delete failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("delete failed", fmt.Sprintf("HTTP status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 }

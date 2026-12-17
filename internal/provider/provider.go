@@ -33,14 +33,38 @@ func (p *ruckusProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (p *ruckusProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Description: "The Ruckus provider manages configuration on Ruckus SmartZone controllers through the SmartZone public REST API.",
 		Attributes: map[string]schema.Attribute{
-			"host":                 schema.StringAttribute{Required: true},
-			"username":             schema.StringAttribute{Optional: true, Sensitive: true},
-			"password":             schema.StringAttribute{Optional: true, Sensitive: true},
-			"domain":               schema.StringAttribute{Optional: true},
-			"api_version":          schema.StringAttribute{Optional: true},
-			"insecure_skip_verify": schema.BoolAttribute{Optional: true},
-			"timeout_seconds":      schema.Int64Attribute{Optional: true},
+			"host": schema.StringAttribute{
+				Required:    true,
+				Description: "Base URL of the SmartZone controller, including scheme and port (e.g. `https://sz.example.com:8443`).",
+			},
+			"username": schema.StringAttribute{
+				Optional:    true,
+				Sensitive:   true,
+				Description: "Username used to log in and obtain a service ticket.",
+			},
+			"password": schema.StringAttribute{
+				Optional:    true,
+				Sensitive:   true,
+				Description: "Password used to log in and obtain a service ticket.",
+			},
+			"domain": schema.StringAttribute{
+				Optional:    true,
+				Description: "Management domain to log in to. Omit to use the controller's default domain.",
+			},
+			"api_version": schema.StringAttribute{
+				Optional:    true,
+				Description: "SmartZone public API version used in request paths. Defaults to `v13_1` (SmartZone 7.1.1).",
+			},
+			"insecure_skip_verify": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Skip TLS certificate verification. Useful for controllers with self-signed certificates. Defaults to `false`.",
+			},
+			"timeout_seconds": schema.Int64Attribute{
+				Optional:    true,
+				Description: "HTTP client timeout, in seconds, for API requests. Defaults to `30`.",
+			},
 		},
 	}
 }

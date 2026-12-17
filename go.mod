@@ -1,6 +1,6 @@
 module github.com/nshreck/terraform-provider-ruckus
 
-go 1.25.5
+go 1.27.5
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.19.0

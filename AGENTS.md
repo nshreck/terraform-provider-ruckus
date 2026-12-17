@@ -30,5 +30,4 @@ Key components:
 ## Integration Points
 - **External API**: Ruckus SmartZone REST API. Verify payloads against controller's OpenAPI at `https://{host}:8443/wsg/apiDoc/openapi`.
 - **Dependencies**: Relies on `github.com/hashicorp/terraform-plugin-framework` for provider framework; no external libraries beyond standard and HashiCorp's.
-- **Cross-Component Communication**: APIClient shared between resources/data sources via `req.ProviderData`. Resources reference zone IDs from data sources (e.g., `zone_id = data.ruckus_zone.hq.id`).</content>
-<parameter name="filePath">C:\Users\shrec\GolandProjects\terraform-provider-ruckus\AGENTS.md
+- **Cross-Component Communication**: APIClient shared between resources/data sources via `req.ProviderData`. Resources reference zone IDs from data sources (e.g., `zone_id = data.ruckus_zone.hq.id`).

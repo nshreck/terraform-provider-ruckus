@@ -25,9 +25,16 @@ func (d *ZoneDS) Metadata(_ context.Context, _ datasource.MetadataRequest, resp 
 
 func (d *ZoneDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Description: "Looks up a SmartZone zone by name.",
 		Attributes: map[string]schema.Attribute{
-			"name": schema.StringAttribute{Required: true},
-			"id":   schema.StringAttribute{Computed: true},
+			"name": schema.StringAttribute{
+				Required:    true,
+				Description: "Name of the zone to look up.",
+			},
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "Unique identifier of the zone.",
+			},
 		},
 	}
 }

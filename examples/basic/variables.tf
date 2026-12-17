@@ -3,19 +3,19 @@ variable "username" {
 }
 variable "password" {
   sensitive = true
-  type = string
+  type      = string
 }
 variable "domain" {
   default = ""
-  type = string
+  type    = string
 }
 variable "insecure" {
   default = false
-  type = bool
+  type    = bool
 }
 variable "psk" {
   sensitive = true
-  type = string
+  type      = string
 }
 variable "group_name" {
   type = string

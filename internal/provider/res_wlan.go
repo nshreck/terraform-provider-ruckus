@@ -109,43 +109,80 @@ func (r *WLANResource) Metadata(_ context.Context, _ resource.MetadataRequest, r
 
 func (r *WLANResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Description: "Manages a WLAN in a SmartZone zone.",
 		Attributes: map[string]schema.Attribute{
-			"id":          schema.StringAttribute{Computed: true},
-			"zone_id":     schema.StringAttribute{Required: true},
-			"name":        schema.StringAttribute{Required: true},
-			"ssid":        schema.StringAttribute{Required: true},
-			"description": schema.StringAttribute{Optional: true},
-			"group_id":    schema.StringAttribute{Optional: true},
+			"id": schema.StringAttribute{
+				Computed:    true,
+				Description: "Unique identifier of the WLAN.",
+			},
+			"zone_id": schema.StringAttribute{
+				Required:    true,
+				Description: "ID of the zone the WLAN belongs to.",
+			},
+			"name": schema.StringAttribute{
+				Required:    true,
+				Description: "Name of the WLAN.",
+			},
+			"ssid": schema.StringAttribute{
+				Required:    true,
+				Description: "SSID broadcast by the WLAN.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "Description of the WLAN.",
+			},
+			"group_id": schema.StringAttribute{
+				Optional:    true,
+				Description: "ID of a WLAN group to add the WLAN to.",
+			},
 		},
 		Blocks: map[string]schema.Block{
 			"encryption": schema.SingleNestedBlock{
+				Description: "Encryption settings for the WLAN.",
 				Attributes: map[string]schema.Attribute{
-					// e.g. "WPA2", "WPA_Mixed", "WEP_64", "WEP_128", "None", "WPA3", "WPA23_Mixed", "OWE", "OWE_Transition"
 					"mode": schema.StringAttribute{
-						Optional: true,
+						Optional:    true,
+						Description: "Encryption method. One of `WPA2`, `WPA_Mixed`, `WEP_64`, `WEP_128`, `None`, `WPA3`, `WPA23_Mixed`, `OWE`, `OWE_Transition`.",
 						Validators: []validator.String{
 							stringvalidator.OneOf("WPA2", "WPA_Mixed", "WEP_64", "WEP_128", "None", "WPA3", "WPA23_Mixed", "OWE", "OWE_Transition"),
 						},
 					},
-					// PSK for *_psk modes
-					"passphrase": schema.StringAttribute{Optional: true, Sensitive: true},
-					// algorithm hints if your firmware expects them (e.g., "AES", "TKIP_AES", "AES_GCMP_256")
-					"algorithm": schema.StringAttribute{Optional: true},
+					"passphrase": schema.StringAttribute{
+						Optional:    true,
+						Sensitive:   true,
+						Description: "Pre-shared key for PSK-based modes.",
+					},
+					"algorithm": schema.StringAttribute{
+						Optional:    true,
+						Description: "Encryption algorithm (e.g. `AES`, `TKIP_AES`, `AES_GCMP_256`). Valid values depend on `mode` and controller firmware.",
+					},
 				},
 			},
 			"vlan": schema.SingleNestedBlock{
+				Description: "VLAN settings for the WLAN.",
 				Attributes: map[string]schema.Attribute{
-					"access_vlan": schema.Int64Attribute{Optional: true}, // static access VLAN
+					"access_vlan": schema.Int64Attribute{
+						Optional:    true,
+						Description: "Static access VLAN ID for client traffic.",
+					},
 				},
 			},
 			"access_tunnel_profile": schema.SingleNestedBlock{
+				Description: "Access tunnel profile used to tunnel WLAN traffic to the data plane.",
 				Attributes: map[string]schema.Attribute{
-					"name": schema.StringAttribute{Required: true},
+					"name": schema.StringAttribute{
+						Required:    true,
+						Description: "Name of the access tunnel profile.",
+					},
 				},
 			},
 			"advanced_options": schema.SingleNestedBlock{
+				Description: "Advanced WLAN options.",
 				Attributes: map[string]schema.Attribute{
-					"client_isolation_enabled": schema.BoolAttribute{Optional: true},
+					"client_isolation_enabled": schema.BoolAttribute{
+						Optional:    true,
+						Description: "Prevent wireless clients on the WLAN from communicating with each other.",
+					},
 				},
 			},
 		},

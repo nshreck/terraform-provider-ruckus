@@ -2,7 +2,7 @@ terraform {
   required_providers {
     ruckus = {
       source  = "nshreck/ruckus"
-      version =  ">= 0.0.16"
+      version = ">= 0.0.16"
     }
   }
 }
@@ -16,8 +16,8 @@ provider "ruckus" {
 }
 
 data "ruckus_zone" "zones" {
-  for_each    = toset(var.zones)
-  name    = each.value
+  for_each = toset(var.zones)
+  name     = each.value
 }
 
 data "ruckus_wlan_groups" "groups" {
@@ -31,20 +31,20 @@ data "ruckus_wlans" "wlans" {
 }
 
 resource "ruckus_wlan" "wlan" {
-  for_each    = toset(var.zones)
-  zone_id     = data.ruckus_zone.zones[each.value].id
-  name        = var.ssid
-  ssid        = var.ssid
-  group_id    = ruckus_wlan_group.group[each.value].id
+  for_each = toset(var.zones)
+  zone_id  = data.ruckus_zone.zones[each.value].id
+  name     = var.ssid
+  ssid     = var.ssid
+  group_id = ruckus_wlan_group.group[each.value].id
 
   encryption {
-    mode        = "WPA2"
-    passphrase  = var.psk
+    mode       = "WPA2"
+    passphrase = var.psk
     algorithm  = "AES"
   }
 
   vlan {
-    access_vlan  = var.vlan
+    access_vlan = var.vlan
   }
   access_tunnel_profile {
     name = var.dataplane_name
@@ -52,7 +52,7 @@ resource "ruckus_wlan" "wlan" {
 }
 
 resource "ruckus_wlan_group" "group" {
-  for_each    = toset(var.zones)
-  zone_id     = data.ruckus_zone.zones[each.value].id
-  name    = var.group_name
+  for_each = toset(var.zones)
+  zone_id  = data.ruckus_zone.zones[each.value].id
+  name     = var.group_name
 }

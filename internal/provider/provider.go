@@ -70,7 +70,7 @@ func (p *ruckusProvider) Configure(ctx context.Context, req provider.ConfigureRe
 		cfg.Username.ValueString(), cfg.Password.ValueString(), cfg.Domain.ValueString(),
 	)
 	if err != nil {
-		resp.Diagnostics.AddError("Ruckus SmartZone login failed", err.Error())
+		resp.Diagnostics.AddError("Ruckus SmartZone login failed", redacted(err))
 		return
 	}
 

@@ -105,7 +105,7 @@ func (d *WLANGroupDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 
 	var wglr wlanGroupListResp
 	if err := doGET(ctx, d.client.HTTP, endpoint, &wglr); err != nil {
-		resp.Diagnostics.AddError("read WLAN groups failed", err.Error())
+		resp.Diagnostics.AddError("read WLAN groups failed", redacted(err))
 		return
 	}
 

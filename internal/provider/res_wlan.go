@@ -234,30 +234,30 @@ func (r *WLANResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("create failed", err.Error())
+		resp.Diagnostics.AddError("create failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("response close failed", cerr.Error())
+			resp.Diagnostics.AddWarning("response close failed", redacted(cerr))
 		}
 	}()
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("create failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("create failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 	var cr createWLANResp
 	if err := json.NewDecoder(httpResp.Body).Decode(&cr); err != nil {
-		resp.Diagnostics.AddError("decode failed", err.Error())
+		resp.Diagnostics.AddError("decode failed", redacted(err))
 		return
 	}
 	plan.ID = types.StringValue(cr.ID)
@@ -283,19 +283,19 @@ func (r *WLANResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("create read request failed", err.Error())
+		resp.Diagnostics.AddError("create read request failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("read request failed to send", err.Error())
+		resp.Diagnostics.AddError("read request failed to send", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("response close failed", cerr.Error())
+			resp.Diagnostics.AddWarning("response close failed", redacted(cerr))
 		}
 	}()
 
@@ -305,13 +305,13 @@ func (r *WLANResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("read request response out of range", fmt.Sprintf("status %d: %s at endpoint: %s", httpResp.StatusCode, string(bodyBytes), endpoint))
+		resp.Diagnostics.AddError("read request response out of range", fmt.Sprintf("status %d: %s at endpoint: %s", httpResp.StatusCode, redactString(string(bodyBytes)), redactString(endpoint)))
 		return
 	}
 
 	var out wlanResponse
 	if err := json.NewDecoder(httpResp.Body).Decode(&out); err != nil {
-		resp.Diagnostics.AddError("decode failed", err.Error())
+		resp.Diagnostics.AddError("decode failed", redacted(err))
 		return
 	}
 	state.ID = types.StringValue(out.ID)
@@ -408,25 +408,25 @@ func (r *WLANResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, bytes.NewReader(body))
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", err.Error())
+		resp.Diagnostics.AddError("update failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("update failed", err.Error())
+		resp.Diagnostics.AddError("update failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("response close failed", cerr.Error())
+			resp.Diagnostics.AddWarning("response close failed", redacted(cerr))
 		}
 	}()
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("update failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("update failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 	drainBody(httpResp.Body)
@@ -452,26 +452,26 @@ func (r *WLANResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil)
 	if err != nil {
-		resp.Diagnostics.AddError("delete failed", err.Error())
+		resp.Diagnostics.AddError("delete failed", redacted(err))
 		return
 	}
 	httpReq.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
 	httpResp, err := r.client.HTTP.Do(httpReq)
 	if err != nil {
-		resp.Diagnostics.AddError("delete failed", err.Error())
+		resp.Diagnostics.AddError("delete failed", redacted(err))
 		return
 	}
 	defer func() {
 		if cerr := httpResp.Body.Close(); cerr != nil {
-			resp.Diagnostics.AddWarning("response close failed", cerr.Error())
+			resp.Diagnostics.AddWarning("response close failed", redacted(cerr))
 		}
 	}()
 
 	// 404 on delete is typically safe to treat as "already gone".
 	if httpResp.StatusCode >= 400 && httpResp.StatusCode != http.StatusNotFound {
 		bodyBytes, _ := io.ReadAll(httpResp.Body)
-		resp.Diagnostics.AddError("delete failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, string(bodyBytes)))
+		resp.Diagnostics.AddError("delete failed", fmt.Sprintf("status %d: %s", httpResp.StatusCode, redactString(string(bodyBytes))))
 		return
 	}
 	drainBody(httpResp.Body)
